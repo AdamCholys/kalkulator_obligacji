@@ -1,0 +1,240 @@
+<!DOCTYPE html>
+<html lang="pl">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Kalkulator Obligacji Skarbowych — Polska</title>
+  <meta name="description" content="Kalkulator zwrotu z polskich obligacji skarbowych: OTS, ROR, DOR, TOS, COI, EDO, ROS, ROD. Uwzględnia inflację i podatek Belki.">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+<!-- ═══════════════════════════ HEADER ════════════════════════════════════ -->
+<header>
+  <div class="header-inner">
+    <div class="flag" aria-hidden="true">
+      <div class="stripe-top"></div>
+      <div class="stripe-bot"></div>
+    </div>
+    <div>
+      <h1>Kalkulator Obligacji Skarbowych</h1>
+      <p class="subtitle">Oblicz zwrot z polskich obligacji skarbowych dostępnych w sprzedaży detalicznej</p>
+    </div>
+  </div>
+</header>
+
+<!-- ═══════════════════════════ MAIN ══════════════════════════════════════ -->
+<main>
+
+  <!-- ── INPUTS ── -->
+  <section class="card" aria-label="Parametry inwestycji">
+    <h2><span class="icon" aria-hidden="true">1</span>Parametry inwestycji</h2>
+
+    <div class="input-grid">
+      <div class="field">
+        <label for="capital">Kapitał do zainwestowania</label>
+        <div class="input-wrap">
+          <input type="number" id="capital" min="100" step="100" value="10000" aria-describedby="capital-hint">
+          <span class="unit">PLN</span>
+        </div>
+        <span class="hint" id="capital-hint">Minimalna wartość: 100 PLN (1 obligacja = 100 PLN)</span>
+      </div>
+
+      <div class="field">
+        <label for="inflation">Przewidywana inflacja CPI</label>
+        <div class="input-wrap">
+          <input type="number" id="inflation" min="0" step="0.1" value="5.0" aria-describedby="inflation-hint">
+          <span class="unit">%</span>
+        </div>
+        <span class="hint" id="inflation-hint">Stosowana do obligacji indeksowanych inflacją (COI, EDO, ROS, ROD)</span>
+      </div>
+
+      <div class="field">
+        <label for="nbpRate">Stopa referencyjna NBP</label>
+        <div class="input-wrap">
+          <input type="number" id="nbpRate" min="0" step="0.01" value="5.75" aria-describedby="nbp-hint">
+          <span class="unit">%</span>
+        </div>
+        <span class="hint" id="nbp-hint">Stosowana do obligacji zmiennoprocentowych (ROR, DOR) od 2. miesiąca</span>
+      </div>
+    </div>
+
+    <!-- Belka tax toggle -->
+    <div class="toggle-row">
+      <label class="switch" for="belka-toggle" aria-label="Uwzględnij podatek Belki">
+        <input type="checkbox" id="belka-toggle" checked>
+        <span class="slider-sw"></span>
+      </label>
+      <label for="belka-toggle">
+        Uwzględnij podatek Belki (19% od zysku)
+      </label>
+    </div>
+
+    <!-- Collapsible rate settings -->
+    <div style="margin-top:1.5rem;">
+      <div class="rates-header" id="rates-toggle-header" role="button" tabindex="0"
+           aria-expanded="false" aria-controls="rates-grid">
+        <span>Stawki oprocentowania obligacji (kliknij, aby edytować)</span>
+        <span class="toggle-icon" aria-hidden="true">▼</span>
+      </div>
+      <div class="rates-body" id="rates-grid" role="region" aria-label="Stawki oprocentowania obligacji">
+        <!-- Populated by script.js -->
+      </div>
+      <div class="info-box" style="margin-top:.75rem;">
+        <strong>Uwaga:</strong> Oprocentowanie obligacji zmienia się co emisję. Powyższe wartości są przybliżone.
+        Aktualne stawki znajdziesz na
+        <a href="https://www.obligacjeskarbowe.pl" target="_blank" rel="noopener noreferrer">obligacjeskarbowe.pl</a>.
+      </div>
+    </div>
+
+    <div class="btn-group">
+      <button class="btn btn-primary" id="calc-btn" type="button">
+        &#9654; Oblicz zwrot
+      </button>
+      <button class="btn btn-ghost" id="reset-btn" type="button">
+        ↺ Resetuj
+      </button>
+    </div>
+  </section>
+
+  <!-- ── RESULTS ── -->
+  <section class="card hidden" id="results-section" aria-label="Wyniki obliczeń">
+    <h2><span class="icon" aria-hidden="true">2</span>Porównanie obligacji</h2>
+
+    <p id="capital-note" style="display:none; font-size:.85rem; color:var(--clr-warning); margin-bottom:.75rem;"></p>
+
+    <div class="results-wrap">
+      <table aria-label="Tabela wyników obligacji">
+        <thead>
+          <tr>
+            <th>Obligacja</th>
+            <th>Czas</th>
+            <th>Kapitał</th>
+            <th>Wartość brutto</th>
+            <th>Zysk brutto</th>
+            <th>Podatek&nbsp;(19%)</th>
+            <th>Wartość netto</th>
+            <th>Zysk netto</th>
+            <th>CAGR netto</th>
+            <th>Zysk realny*</th>
+          </tr>
+        </thead>
+        <tbody id="results-tbody">
+          <!-- Populated by script.js -->
+        </tbody>
+      </table>
+    </div>
+
+    <p style="font-size:.78rem; color:var(--clr-muted); margin-top:.6rem;">
+      * Zysk realny = zysk netto pomniejszony o utratę siły nabywczej pieniądza (inflacja za cały okres).
+      Kliknij wiersz, aby zobaczyć harmonogram roczny. ★ = najwyższy zysk netto.
+    </p>
+
+    <!-- Chart -->
+    <h2 style="margin-top:1.75rem;"><span class="icon" aria-hidden="true">3</span>Wykres porównawczy</h2>
+    <div class="chart-container">
+      <canvas id="results-chart" role="img" aria-label="Wykres porównania wartości obligacji"></canvas>
+    </div>
+    <p style="font-size:.78rem; color:var(--clr-muted); margin-top:.4rem;">
+      Linia czerwona = wartość realna (po inflacji). Słupki = wartość netto przy wykupie.
+    </p>
+  </section>
+
+</main>
+
+<!-- ═══════════════════════════ DETAIL MODAL ══════════════════════════════ -->
+<div class="modal-overlay" id="modal-overlay" role="dialog" aria-modal="true" aria-labelledby="modal-title">
+  <div class="modal">
+    <div class="modal-header">
+      <h3 id="modal-title"></h3>
+      <button class="modal-close" id="modal-close-btn" aria-label="Zamknij">×</button>
+    </div>
+    <div class="modal-body">
+      <p id="modal-description" style="font-size:.88rem; color:var(--clr-muted); margin-bottom:1rem;"></p>
+
+      <div class="alert alert-warning" id="family-notice" style="display:none;">
+        <span class="alert-icon">⚠️</span>
+        <span>Obligacje <strong>rodzinne</strong> (ROS/ROD) są dostępne wyłącznie dla beneficjentów programu <strong>Rodzina 800+</strong>.</span>
+      </div>
+
+      <div class="detail-meta">
+        <div class="stat">
+          <div class="stat-label">Kapitał</div>
+          <div class="stat-value" id="detail-capital">—</div>
+        </div>
+        <div class="stat">
+          <div class="stat-label">Czas trwania</div>
+          <div class="stat-value" id="detail-duration">—</div>
+        </div>
+        <div class="stat">
+          <div class="stat-label">Wartość brutto</div>
+          <div class="stat-value" id="detail-gross">—</div>
+        </div>
+        <div class="stat">
+          <div class="stat-label">Podatek Belki</div>
+          <div class="stat-value" id="detail-tax">—</div>
+        </div>
+        <div class="stat">
+          <div class="stat-label">Wartość netto</div>
+          <div class="stat-value" id="detail-net">—</div>
+        </div>
+        <div class="stat">
+          <div class="stat-label">Zysk netto</div>
+          <div class="stat-value" id="detail-profit" style="color:var(--clr-success)">—</div>
+        </div>
+        <div class="stat">
+          <div class="stat-label">CAGR netto (rocznie)</div>
+          <div class="stat-value" id="detail-cagr">—</div>
+        </div>
+        <div class="stat">
+          <div class="stat-label">Zysk realny</div>
+          <div class="stat-value" id="detail-real">—</div>
+        </div>
+      </div>
+
+      <h4 style="margin-bottom:.75rem; color:var(--clr-primary);">Harmonogram roczny</h4>
+      <div class="year-table results-wrap">
+        <table aria-label="Harmonogram roczny obligacji">
+          <thead>
+            <tr>
+              <th>Okres</th>
+              <th>Stopa (%)</th>
+              <th>Wartość na początku</th>
+              <th>Odsetki brutto</th>
+              <th>Wartość na koniec (brutto / netto)</th>
+            </tr>
+          </thead>
+          <tbody id="detail-tbody"></tbody>
+        </table>
+      </div>
+
+      <div class="info-box" style="margin-top:1rem;">
+        <strong>Wcześniejszy wykup:</strong> Możliwy, ale może wiązać się z opłatą manipulacyjną
+        (np. 0,50–2,00 PLN za obligację). Szczegóły: <a href="https://www.obligacjeskarbowe.pl" target="_blank" rel="noopener noreferrer">obligacjeskarbowe.pl</a>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ═══════════════════════════ FOOTER ════════════════════════════════════ -->
+<footer>
+  <p>
+    Kalkulator ma charakter informacyjny i nie stanowi porady inwestycyjnej.
+    Obliczenia opierają się na uproszczeniach i założeniu stałej inflacji przez cały okres.
+    Aktualne warunki emisji: <a href="https://www.obligacjeskarbowe.pl" target="_blank" rel="noopener noreferrer">obligacjeskarbowe.pl</a>
+  </p>
+  <p style="margin-top:.4rem;">Podatek Belki: 19% od dochodu z odsetek (art. 30a ustawy o PIT).</p>
+</footer>
+
+<!-- Chart.js -->
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.4/dist/chart.umd.min.js"
+        integrity="sha384-OLBgp1GsljhM2TJ+sbHjaiH9txEUvgdDTAzHv2P24donTt6/529l+9Ua0vFImLlb"
+        crossorigin="anonymous"></script>
+<script>
+  if (typeof Chart === 'undefined') {
+    document.write('<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.4/chart.umd.min.js" crossorigin="anonymous"><\/script>');
+  }
+</script>
+<script src="script.js"></script>
+</body>
+</html>
