@@ -422,6 +422,12 @@ function renderResults(capital, applyTax) {
 
 // ─── Chart ───────────────────────────────────────────────────────────────────
 function renderChart() {
+  if (typeof Chart === 'undefined') {
+    $('results-chart').parentElement.innerHTML =
+      '<p style="text-align:center;color:var(--clr-muted);padding:2rem;">Wykres niedostępny — nie udało się załadować biblioteki Chart.js.</p>';
+    return;
+  }
+
   const ctx = $('results-chart').getContext('2d');
 
   const labels   = lastResults.map(r => r.bond.name);
@@ -524,27 +530,34 @@ function openDetail(r) {
   $('detail-real').textContent     = `${r.realProfit >= 0 ? '+' : ''}${pln(r.realProfit)}`;
   $('detail-duration').textContent = r.bond.durationLabel;
 
-  // Year-by-year table
+  // Year-by-year table — shows gross accumulation (tax paid at maturity)
   const tbody = $('detail-tbody');
   tbody.innerHTML = '';
   let prev = r.capital;
   for (const row of r.yearRows) {
     const grossInterest = row.valueGross - prev;
-    const taxAmt      = applyTax ? grossInterest * 0.19 : 0;
-    const netInterest = grossInterest - taxAmt;
-    const netEndValue = prev + netInterest;
     const tr = document.createElement('tr');
     tr.innerHTML = `
       <td>${row.period}</td>
       <td>${row.rate}%</td>
       <td>${pln(prev)}</td>
       <td class="positive">+${pln(grossInterest)}</td>
-      <td>${applyTax ? pln(taxAmt) : '—'}</td>
-      <td class="positive">+${pln(netInterest)}</td>
-      <td><strong>${pln(netEndValue)}</strong></td>
+      <td><strong>${pln(row.valueGross)}</strong></td>
     `;
     prev = row.valueGross;
     tbody.appendChild(tr);
+  }
+
+  // Summary row: tax deduction at maturity
+  if (applyTax) {
+    const taxRow = document.createElement('tr');
+    taxRow.style.cssText = 'background:#fff8f0;font-weight:600;';
+    taxRow.innerHTML = `
+      <td colspan="3" style="text-align:right;color:var(--clr-muted);">Podatek Belki (19%) przy wykupie:</td>
+      <td class="negative" style="color:var(--clr-accent);">−${pln(r.tax)}</td>
+      <td><strong>${pln(r.netTotal)}</strong></td>
+    `;
+    tbody.appendChild(taxRow);
   }
 
   if (r.bond.family) {
