@@ -295,6 +295,70 @@ function calculateAll({ capital, inflation, nbpRate, belkaTax, rateOverrides = {
   return results;
 }
 
+/**
+ * Calculate results for periodic (DCA) bond purchases.
+ *
+ * Models buying `installment` PLN worth of bonds every `intervalMonths` months
+ * for one full bond-duration cycle. Each purchased tranche runs for the bond's
+ * full term independently. Because all tranches use the same bond type and the
+ * same rates, the aggregate result is simply the single-tranche result × number
+ * of purchases.
+ *
+ * @param {Object}  params
+ * @param {number}  params.installment     - Capital per purchase in PLN (multiple of 100)
+ * @param {number}  params.intervalMonths  - Purchase interval: 1, 6, or 12 months
+ * @param {number}  params.inflation       - Annual CPI in %
+ * @param {number}  params.nbpRate         - NBP reference rate in %
+ * @param {boolean} params.belkaTax        - Apply Belka tax
+ * @param {Object}  [params.rateOverrides] - Map of bondId -> { firstRate, margin }
+ * @returns {Array<Object>} Array of DCA result objects, one per bond
+ */
+function calculateDCA({ installment, intervalMonths, inflation, nbpRate, belkaTax, rateOverrides = {} }) {
+  const results = [];
+
+  for (const bond of BOND_DEFS) {
+    const override  = rateOverrides[bond.id] || {};
+    const firstRate = override.firstRate !== undefined ? override.firstRate : bond.defaultRate;
+    const margin    = override.margin    !== undefined ? override.margin    : (bond.margin || 0);
+
+    // How many complete purchases fit within one bond-duration cycle.
+    // At minimum 1 (e.g. OTS 3m with interval 6m still gets one purchase).
+    const numPurchases  = Math.max(1, Math.floor(bond.durationMonths / intervalMonths));
+    const totalInvested = numPurchases * installment;
+
+    // Single-tranche calculation (all tranches are identical)
+    const { yearRows, grossTotal: singleGross } = calcBond(bond, installment, inflation, nbpRate, firstRate, margin);
+    const {
+      grossProfit: singleGrossProfit,
+      tax: singleTax,
+      netTotal: singleNet,
+      netProfit: singleNetProfit,
+    } = applyBelka(singleGross, installment, belkaTax);
+
+    const years = bond.durationMonths / 12;
+    const annualizedRate  = cagr(singleNet, installment, years);
+    const singleRealProfit = realReturn(singleNet, installment, inflation, years);
+
+    results.push({
+      bond,
+      installment,
+      intervalMonths,
+      numPurchases,
+      totalInvested,
+      totalGross:       singleGross       * numPurchases,
+      totalGrossProfit: singleGrossProfit * numPurchases,
+      totalTax:         singleTax         * numPurchases,
+      totalNet:         singleNet         * numPurchases,
+      totalNetProfit:   singleNetProfit   * numPurchases,
+      annualizedRate,
+      totalRealProfit:  singleRealProfit  * numPurchases,
+      yearRows,  // single-tranche schedule, used by --bond detail
+    });
+  }
+
+  return results;
+}
+
 module.exports = {
   BOND_DEFS,
   DEFAULTS,
@@ -303,4 +367,5 @@ module.exports = {
   cagr,
   realReturn,
   calculateAll,
+  calculateDCA,
 };
